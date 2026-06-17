@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台灣高爾夫球場搜尋器</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; color: #1f2a24; }
+  #app { display: grid; grid-template-columns: 400px 1fr; height: 100vh; }
+  #sidebar { background: #f5f8f6; border-right: 1px solid #dde6e0; overflow-y: auto; }
+  #header { padding: 16px 20px; border-bottom: 1px solid #dde6e0; background: #1f7a3f; color: #fff; position: sticky; top: 0; z-index: 10; }
+  #header h1 { margin: 0 0 4px; font-size: 18px; }
+  #header p { margin: 0; font-size: 12px; opacity: .85; }
+  .panel { padding: 14px 20px; border-bottom: 1px solid #dde6e0; }
+  .panel h3 { margin: 0 0 10px; font-size: 13px; color: #4a5a51; letter-spacing: .5px; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .row > * { flex: 1; }
+  label.field { font-size: 11px; color: #6b7a71; display: block; margin-bottom: 3px; }
+  select, input[type=text], input[type=number] {
+    width: 100%; padding: 8px 10px; border: 1px solid #c6d2cb; border-radius: 6px;
+    font-size: 14px; background: #fff;
+  }
+  select:focus, input:focus { outline: none; border-color: #1f7a3f; }
+  input[type=range] { width: 100%; accent-color: #1f7a3f; }
+  button {
+    padding: 9px 14px; border: 0; border-radius: 6px; font-size: 14px; font-weight: 500;
+    cursor: pointer; background: #1f7a3f; color: #fff;
+  }
+  button:hover { background: #18632f; }
+  button.secondary { background: #fff; color: #1f7a3f; border: 1px solid #1f7a3f; }
+  button.secondary:hover { background: #e9f5ee; }
+  .check-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .check-group label {
+    display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px;
+    border: 1px solid #c6d2cb; border-radius: 999px; font-size: 12px; cursor: pointer; background: #fff;
+  }
+  .check-group input { display: none; }
+  .check-group input:checked + span { color: #1f7a3f; font-weight: 600; }
+  .check-group label:has(input:checked) { border-color: #1f7a3f; background: #e9f5ee; }
+  .seg { display: flex; border: 1px solid #1f7a3f; border-radius: 6px; overflow: hidden; }
+  .seg label { flex: 1; text-align: center; font-size: 13px; padding: 7px 0; cursor: pointer; background: #fff; color: #1f7a3f; }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: #1f7a3f; color: #fff; font-weight: 600; }
+  #budgetVal { font-weight: 700; color: #1f7a3f; }
+  #results { padding: 0; }
+  .result { padding: 12px 20px; border-bottom: 1px solid #e7ede9; cursor: pointer; }
+  .result:hover { background: #fff; }
+  .result.active { background: #e9f5ee; }
+  .result-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .result-meta { font-size: 12px; color: #6b7a71; margin-bottom: 6px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+  .badge-region { background: #e0eef7; color: #1862a8; }
+  .badge-holes { background: #fff0e0; color: #c85a00; }
+  .badge-type-會員制 { background: #ece0ff; color: #5b1fb0; }
+  .badge-type-半開放 { background: #e1f7e3; color: #1f7a2e; }
+  .badge-type-公眾 { background: #d8f0f5; color: #0e7c8c; }
+  .price { font-weight: 700; color: #c0392b; }
+  .price-wd { color: #1f7a3f; }
+  /* 詳情展開 */
+  .detail { margin-top: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e7ede9; border-radius: 8px; font-size: 12px; }
+  .detail h4 { margin: 0 0 6px; font-size: 12px; color: #4a5a51; }
+  .fee-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  .fee-table td { padding: 3px 0; }
+  .fee-table td:last-child { text-align: right; font-weight: 600; }
+  .fee-total { border-top: 1px dashed #c6d2cb; }
+  .booking-line { margin: 3px 0; }
+  .booking-line a { color: #1f7a3f; text-decoration: none; }
+  .booking-line a:hover { text-decoration: underline; }
+  .plat-tag { display: inline-block; font-size: 11px; background: #eef3f0; color: #4a5a51; padding: 1px 7px; border-radius: 999px; margin-right: 4px; }
+  .weather-box { margin-top: 8px; padding: 8px 10px; background: #f0f7fb; border-radius: 8px; }
+  .weather-now { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .weather-days { display: flex; gap: 6px; }
+  .weather-day { flex: 1; text-align: center; font-size: 11px; background: #fff; border-radius: 6px; padding: 5px 2px; }
+  .weather-day .d-emoji { font-size: 18px; }
+  #map { height: 100vh; }
+  .popup-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .popup-row { font-size: 12px; margin-bottom: 3px; color: #444; }
+  .popup-price { font-weight: 700; color: #c0392b; font-size: 14px; margin-top: 6px; }
+  #empty { padding: 30px 20px; text-align: center; color: #999; font-size: 13px; }
+  .note { font-size: 11px; color: #98a69d; padding: 12px 20px; line-height: 1.6; }
+  @media (max-width: 720px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 48vh 52vh; }
+    #sidebar { border-right: 0; border-bottom: 1px solid #dde6e0; }
+    #map { height: auto; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div id="header">
+      <h1>⛳ 台灣高爾夫球場搜尋器</h1>
+      <p>依預算找球場 · 詳細費用 · 即時天氣 · 預訂方式</p>
+    </div>
+
+    <div class="panel">
+      <h3>地區</h3>
+      <div class="row">
+        <select id="region"><option value="">全部地區</option></select>
+        <select id="city"><option value="">全部縣市</option></select>
+      </div>
+      <div class="check-group" id="presetLoc"></div>
+    </div>
+
+    <div class="panel">
+      <h3>計費日</h3>
+      <div class="seg" id="daySeg">
+        <label><input type="radio" name="day" value="weekday" checked><span>平日</span></label>
+        <label><input type="radio" name="day" value="weekend"><span>假日</span></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>預算上限（單人總費用）</h3>
+      <input id="budget" type="range" min="2000" max="6000" step="100" value="6000">
+      <div style="font-size:13px;color:#4a5a51;">上限：<span id="budgetVal">不限</span></div>
+    </div>
+
+    <div class="panel">
+      <h3>價格區間（單人總費用）</h3>
+      <div class="row">
+        <div><label class="field">最低</label><input id="priceMin" type="number" placeholder="如 2000"></div>
+        <div><label class="field">最高</label><input id="priceMax" type="number" placeholder="如 4500"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>洞數</h3>
+      <div class="check-group" id="holesFilter">
+        <label><input type="checkbox" value="9" checked><span>9 洞</span></label>
+        <label><input type="checkbox" value="18" checked><span>18 洞</span></label>
+        <label><input type="checkbox" value="27" checked><span>27 洞</span></label>
+        <label><input type="checkbox" value="36" checked><span>36 洞</span></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>球場類型</h3>
+      <div class="check-group" id="typeFilter">
+        <label><input type="checkbox" value="公眾" checked><span>公眾</span></label>
+        <label><input type="checkbox" value="半開放" checked><span>半開放</span></label>
+        <label><input type="checkbox" value="會員制" checked><span>會員制</span></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <button id="searchBtn">🔍 搜尋</button>
+        <button id="resetBtn" class="secondary">重設</button>
+      </div>
+    </div>
+
+    <div class="panel" style="padding: 12px 20px;">
+      <h3 style="margin:0;">搜尋結果 <span id="resultCount" style="color:#999;font-weight:400;"></span></h3>
+    </div>
+    <div id="results"></div>
+
+    <div class="note">
+      費用為概估參考值，實際以各球場官方公告為準（會員身分、平假日、季節皆會影響）。
+      天氣資料來源 Open-Meteo，地圖 © OpenStreetMap。
+    </div>
+  </aside>
+  <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
