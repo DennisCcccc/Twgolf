@@ -1,12 +1,12 @@
 // ========== 預算計算 ==========
+// 費用為每人擊球總費用（已含果嶺費、桿弟費、球車費及雜支）
 function totalFee(g, day) {
-  const green = day === 'weekend' ? g.fee.weekendGreen : g.fee.weekdayGreen;
-  return green + g.fee.caddie + g.fee.cart + g.fee.insurance;
+  return day === 'weekend' ? g.fee.weekend : g.fee.weekday;
 }
 // 預先算好平日/假日總費用
 GOLF_DATA.forEach(g => {
-  g.weekdayTotal = totalFee(g, 'weekday');
-  g.weekendTotal = totalFee(g, 'weekend');
+  g.weekdayTotal = g.fee.weekday;
+  g.weekendTotal = g.fee.weekend;
 });
 
 // ========== 地圖初始化 ==========
@@ -116,6 +116,7 @@ regionSel.addEventListener('change', () => {
       citySel.appendChild(opt);
     });
   }
+  doSearch();
 });
 
 // 預設地點 chip
@@ -135,7 +136,7 @@ function updateBudgetLabel() {
   const v = parseInt(budgetInput.value);
   budgetVal.textContent = v >= parseInt(budgetInput.max) ? '不限' : `$ ${v.toLocaleString()}`;
 }
-budgetInput.addEventListener('input', updateBudgetLabel);
+budgetInput.addEventListener('input', () => { updateBudgetLabel(); doSearch(); });
 updateBudgetLabel();
 
 // ========== 篩選 ==========
@@ -270,18 +271,22 @@ function renderDetail(el, g) {
   const platforms = g.booking.platforms.map(p => `<span class="plat-tag">${p}</span>`).join('');
   const web = g.booking.website
     ? `<div class="booking-line">🌐 <a href="${g.booking.website}" target="_blank" rel="noopener">官方網站</a></div>` : '';
+  const f = g.fee;
+  const rows = [
+    `<tr class="fee-total"><td>平日 總費用${f.est ? '（估）' : ''}</td><td class="price-wd">$ ${f.weekday.toLocaleString()}</td></tr>`,
+    `<tr><td>假日 總費用${f.est ? '（估）' : ''}</td><td class="price">$ ${f.weekend.toLocaleString()}</td></tr>`,
+  ];
+  if (f.member != null) rows.push(`<tr><td>會員／記名價</td><td>$ ${f.member.toLocaleString()}</td></tr>`);
+  if (f.early != null) rows.push(`<tr><td>早鳥價</td><td>$ ${f.early.toLocaleString()}</td></tr>`);
   el.innerHTML = `
     <div class="detail">
-      <h4>💰 詳細費用（單人）</h4>
+      <h4>💰 詳細費用（每人）</h4>
       <table class="fee-table">
-        <tr><td>平日果嶺費</td><td>$ ${g.fee.weekdayGreen.toLocaleString()}</td></tr>
-        <tr><td>假日果嶺費</td><td>$ ${g.fee.weekendGreen.toLocaleString()}</td></tr>
-        <tr><td>桿弟費</td><td>$ ${g.fee.caddie.toLocaleString()}</td></tr>
-        <tr><td>球車費</td><td>$ ${g.fee.cart.toLocaleString()}</td></tr>
-        <tr><td>保險／雜支</td><td>$ ${g.fee.insurance.toLocaleString()}</td></tr>
-        <tr class="fee-total"><td>平日合計</td><td class="price-wd">$ ${g.weekdayTotal.toLocaleString()}</td></tr>
-        <tr><td>假日合計</td><td class="price">$ ${g.weekendTotal.toLocaleString()}</td></tr>
+        ${rows.join('')}
       </table>
+      <div style="font-size:11px;color:#98a69d;margin:-2px 0 8px;">
+        費用含果嶺費、桿弟費、球車費及雜支（18 洞）${f.varies ? '；實際依時段計價，此為概估' : ''}${f.est ? '；無公開行情，為估計值' : ''}
+      </div>
       <h4>📋 預訂方式</h4>
       <div class="booking-line">☎️ <a href="tel:${g.booking.phone.replace(/-/g, '')}">${g.booking.phone}</a></div>
       ${web}
@@ -294,9 +299,12 @@ function renderDetail(el, g) {
   loadWeatherInto(el.querySelector('.weather-slot'), g);
 }
 
-// ========== 事件綁定 ==========
-document.getElementById('searchBtn').addEventListener('click', doSearch);
+// ========== 事件綁定（選任何條件即自動搜尋）==========
 document.querySelectorAll('input[name="day"]').forEach(r => r.addEventListener('change', doSearch));
+citySel.addEventListener('change', doSearch);
+document.getElementById('priceMin').addEventListener('input', doSearch);
+document.getElementById('priceMax').addEventListener('input', doSearch);
+document.querySelectorAll('#holesFilter input, #typeFilter input').forEach(c => c.addEventListener('change', doSearch));
 document.getElementById('resetBtn').addEventListener('click', () => {
   regionSel.value = ''; citySel.innerHTML = '<option value="">全部縣市</option>';
   document.getElementById('priceMin').value = '';
